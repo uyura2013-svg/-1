@@ -1,8 +1,8 @@
-name: Build Android APK
+name: Build native chess analyzer APK
 on:
   workflow_dispatch:
   push:
-    branches: [ "main" ]
+    branches: [ main ]
 permissions:
   contents: read
 jobs:
@@ -10,17 +10,26 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Download official Stockfish 19 Android ARM64
+        run: |
+          mkdir -p app/src/main/jniLibs/arm64-v8a
+          curl -L https://github.com/official-stockfish/Stockfish/releases/download/sf_19/stockfish-android-arm64-universal.tar.gz -o /tmp/sf.tar.gz
+          tar -xzf /tmp/sf.tar.gz -C /tmp
+          BIN=$(find /tmp -type f -name "stockfish-android-arm64-universal" | head -n1)
+          if [ -z "$BIN" ]; then BIN=$(find /tmp -type f -name "stockfish" | head -n1); fi
+          test -n "$BIN"
+          cp "$BIN" app/src/main/jniLibs/arm64-v8a/libstockfish.so
+          chmod 755 app/src/main/jniLibs/arm64-v8a/libstockfish.so
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: "17"
       - uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '8.9'
-      - name: Build debug APK
-        run: gradle assembleDebug
+          gradle-version: "8.9"
+      - run: gradle assembleDebug
       - uses: actions/upload-artifact@v4
         with:
-          name: ChessAIHelper-debug
+          name: ChessAnalyzer-native-arm64
           path: app/build/outputs/apk/debug/app-debug.apk
           retention-days: 14
