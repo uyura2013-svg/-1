@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Chess AI Helper</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#10151d;color:#eef2f7;font:16px system-ui;padding:16px}main{max-width:520px;margin:auto}.top{display:flex;justify-content:space-between;align-items:center}h1{font-size:22px;margin:6px 0}.muted{color:#aab5c4;font-size:13px}#board{display:grid;grid-template-columns:repeat(8,1fr);border:4px solid #293445;border-radius:8px;overflow:hidden;margin:16px 0}.sq{aspect-ratio:1;display:grid;place-items:center;font-size:min(10vw,46px);cursor:pointer}.light{background:#e8dfc8;color:#20242a}.dark{background:#77936f;color:#20242a}.selected{outline:4px solid #f5ca55;outline-offset:-4px}.hint{box-shadow:inset 0 0 0 5px #f5ca55}button,input{font:inherit;border:0;border-radius:9px;padding:12px;background:#293445;color:#fff}button.primary{background:#3d7c58}button:disabled{opacity:.45}.controls{display:flex;gap:8px;flex-wrap:wrap}.controls button{flex:1}.panel{background:#1b2430;padding:14px;border-radius:12px;margin:10px 0}input{width:100%;margin:8px 0;background:#0d1219;border:1px solid #3a4656}#result{font-weight:600;white-space:pre-wrap}.small{font-size:12px;color:#aab5c4}
+</style></head>
+<body><main>
+<div class="top"><h1>♟ Chess AI Helper</h1><span class="muted">TRAINING MODE</span></div>
+<div class="muted">Анализ позиций и тренировка. Не используйте подсказки во время рейтинговых партий.</div>
+<div id="board"></div>
+<div class="controls"><button id="undo">Назад</button><button id="reset">Сбросить</button><button class="primary" id="analyze">Анализ позиции</button></div>
+<div class="panel"><div id="status">Выберите фигуру, затем клетку назначения.</div><div id="result">Stockfish загружается…</div></div>
+<div class="panel"><b>Позиция FEN</b><input id="fen" value="rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"><div class="controls"><button id="load">Загрузить FEN</button></div><p class="small">Можно вставить FEN из анализа партии. Для движка нужен интернет.</p></div>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
+<script>
+const glyph={wp:'♙',wn:'♘',wb:'♗',wr:'♖',wq:'♕',wk:'♔',bp:'♟',bn:'♞',bb:'♝',br:'♜',bq:'♛',bk:'♚'};
+let game=new Chess(),selected=null;const board=document.getElementById('board'),status=document.getElementById('status'),result=document.getElementById('result');
+function draw(){board.innerHTML='';const b=game.board();b.forEach((row,r)=>row.forEach((p,c)=>{const el=document.createElement('div');el.className='sq '+((r+c)%2?'dark':'light');const sq='abcdefgh'[c]+(8-r);if(p)el.textContent=glyph[p.color+p.type];if(selected===sq)el.classList.add('selected');if(selected&&game.moves({square:selected,verbose:true}).some(m=>m.to===sq))el.classList.add('hint');el.onclick=()=>tap(sq);board.appendChild(el)}));document.getElementById('fen').value=game.fen();status.textContent=game.in_checkmate()?'Мат':game.in_draw()?'Ничья':game.turn()==='w'?'Ход белых':'Ход чёрных'}
+function tap(sq){const p=game.get(sq);if(selected){const move=game.move({from:selected,to:sq,promotion:'q'});if(move){selected=null;result.textContent='';draw();return}}selected=p&&p.color===game.turn()?sq:null;draw()}
+document.getElementById('undo').onclick=()=>{game.undo();selected=null;result.textContent='';draw()};
+document.getElementById('reset').onclick=()=>{game.reset();selected=null;result.textContent='';draw()};
+document.getElementById('load').onclick=()=>{try{game.load(document.getElementById('fen').value.trim());selected=null;result.textContent='Позиция загружена.';draw()}catch(e){result.textContent='Некорректный FEN'}};
+let engine=null,ready=false,lastInfo='';
+function initEngine(){try{engine=new Worker('https://cdn.jsdelivr.net/npm/stockfish@16.0.0/src/stockfish-16.0.js');engine.onmessage=e=>{const line=String(e.data);if(line==='uciok')engine.postMessage('isready');if(line==='readyok'){ready=true;result.textContent='Stockfish готов. Нажмите «Анализ позиции».'}if(line.startsWith('info ')&&line.includes(' score ')){const m=line.match(/score (cp|mate) (-?\d+)/);if(m)lastInfo=m[1]==='mate'?'Мат в '+m[2]:'Оценка: '+(Number(m[2])/100).toFixed(2)}if(line.startsWith('bestmove'))result.textContent='Лучший ход: '+line.split(' ')[1]+'\n'+lastInfo};engine.onerror=()=>{result.textContent='Ошибка загрузки Stockfish. Проверьте подключение к интернету.'};engine.postMessage('uci')}catch(e){result.textContent='Stockfish недоступен.'}}
+document.getElementById('analyze').onclick=()=>{if(!ready){result.textContent='Движок ещё загружается.';return}lastInfo='';engine.postMessage('position fen '+game.fen());engine.postMessage('go depth 14');result.textContent='Анализирую…'};
+draw();initEngine();
+</script></body></html>
